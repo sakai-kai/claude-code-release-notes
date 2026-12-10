@@ -45,10 +45,204 @@
 <main>
   <header>
     <h1>Claude Code リリースノート</h1>
-    <p>最終更新: 2026-12-09 06:13 UTC ・ <a href="https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md">公式 CHANGELOG</a> を自動監視して日本語要約を掲載しています</p>
+    <p>最終更新: 2026-12-10 10:00 UTC ・ <a href="https://github.com/anthropics/claude-code/blob/main/CHANGELOG.md">公式 CHANGELOG</a> を自動監視して日本語要約を掲載しています</p>
   </header>
 <article>
-<h2>v2.1.340 <span class="badge">NEW</span> <span class="date">2026-12-09</span></h2>
+<h2>v2.1.341 <span class="badge">NEW</span> <span class="date">2026-12-10</span></h2>
+<div class="summary">【概要】
+認証やセッション、設定まわりの不具合を多数修正し、サンドボックスの既定の保護を強化したバージョン。
+
+【重要】
+- サンドボックス(=Claude が実行するコマンドを制限された環境で動かす仕組み)内のコマンドは、既定で保存済みのSSH・クラウドなどのログイン情報を読めなくなった。必要なものは `sandbox.filesystem.allowRead` で許可し、すべて許可するなら `sandbox.credentials.preset` を `&quot;none&quot;` にする (影響: サンドボックス内のコマンドでSSH鍵やクラウドの認証情報を使っている人)
+- `claude -p` は、別のアカウントやAPIキーで始めたセッションを続けようとすると、続行せずに止まるようになった(順次適用中)。続けるには `--allow-account-switch` か `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` を使う (影響: 複数のアカウントやAPIキーを使い分けて `claude -p` を自動実行している人)
+- ダイアログ下部のキー案内の表記が小文字になった(例: `enter to confirm`)。この文字を探すスクリプトは更新が必要 (影響: 画面の文言を読み取る自動化スクリプトを作っている人)
+
+【詳細】
+■ 新機能
+- モデルへのリクエストにHTTPヘッダーを追加するコマンドを指定する設定 `customHeadersHelper` を追加(有効期限の短いトークンが必要なゲートウェイ向け)
+- Windows以外を含む全体: Self-hosted runner(=自分の環境で動かすセッション実行用プログラム)に `--health-host 127.0.0.1`、オーケストレーター(=セッションの振り分け役)の `/readyz` ページ、リクエスト拒否件数とセッション解放方法の指標を追加
+- Self-hosted runner で、実行できないフックや読み込めないホスト設定がある場合に起動時に警告を表示
+- [Claude Code on the web] クラウドセッションの再起動後、サブエージェント(=Claude が作業を任せる補助役)が自動で再開されるようになった(権限の確認には引き続き回答可能)
+- [Remote Control] claude.ai/code のセッションの Changes 画面に「Compare against」を追加し、プッシュ済みのコミットを別のGitHubブランチと比較できるようにした
+- [Claude Tag] 管理設定に github.com リポジトリ向けの読み取り専用レベルを追加(Slack から読めるが、プッシュやコメントはできない)
+
+■ 修正
+- 設定の最上位に `&quot;defaultMode&quot;: &quot;default&quot;` を書いていても、セッションが自動モードで始まることがあった問題を修正(手動モードで始まる)
+- `DISABLE_TELEMETRY` や `DO_NOT_TRACK` を設定している場合、またはVS Codeでエディタのテレメトリがオフの場合に、claude.ai アカウントのプラグインとスキルが同期されなかった問題を修正
+- 複数のセッションが同時にリモートMCPサーバーを使うと、再ログインを求められたり、サーバーからの質問への回答が失われたりすることがあった問題を修正
+- 会話から画像が抜け落ちることがあった問題を修正
+- 大きな画像が多い会話で会話の圧縮(=長くなった履歴の要約)が失敗する問題と、大きなファイルを多数読む処理で「Autocompact is thrashing」と表示されて終わる問題を修正
+- 定期実行タスクが複数のセッションで同時に動いたり、再起動したバックグラウンドセッションで動かなかったりする問題を修正
+- バックグラウンドセッションが再起動後に最初の指示やツール呼び出しを繰り返すことがあった問題を修正
+- macOSでMacからログアウトすると、バックグラウンドセッションのサインインとネットワーク接続が失われる問題を修正(次に `claude agents` を開くと再起動される)
+- Sonnet 5.5 や Haiku 5.5 などで、自動モードが一部の操作を拒否してしまう問題を修正。課金対象の安全確認についての通知は、回答を待つようになった
+- デスクトップアプリやIDEでプランを承認した後に、「常に許可」したルールの確認が再度出る問題を修正
+- `claude -p` で再開したセッションに以前のメッセージが欠けたり、変更のないファイルの編集が拒否されたりする問題を修正
+- `claude -p` で `/compact` などの組み込みコマンドが失敗したとき、エラーではなく空行が表示される問題を修正
+- `/model` と `/fast` が、実際はオフなのに高速モードがオンと表示することがある問題を修正
+- デスクトップアプリ、VS Code、`claude -p` で、1回の応答中に大きなファイルを何度も編集するとメモリ使用量が1GB以上増える問題を修正
+- デスクトップアプリで、メッセージを巻き戻したり編集したりした後、Claude が作業用の別ブランチ用フォルダ(worktree)の外で作業してしまう問題を修正
+- macOSで、Claude が実行した `pkill` が、デスクトップアプリの他のセッションを終了させてしまうことがある問題を修正
+- npm や git が応答しないとき、`claude doctor`、`claude update`、`/status`、プラグインのインストールが最大10分固まる問題を修正
+- 非常に大きな差分の展開、数千のMCPサーバーを含む他のエージェントの設定の取り込み、`FileChanged` フックが監視する数千ファイルの変更で画面が固まる問題を修正
+- セッションをバックグラウンドへ移した後、終了済みのサブエージェントにメッセージが届かない問題を修正
+- アップデート後に、エージェント一覧画面が新規セッション用の `/model`、`/effort`、`/fast` の選択を忘れる問題を修正
+- Xcode、Swift、Android Gradle のテストが失敗しても、出力を別のコマンドにパイプ(=つないで渡す)していると失敗として扱われない問題を修正
+- 他のプログラムが行った `settings.json` の編集を Claude Code が元に戻してしまうことと、入力ミスした権限ルールを警告前に削除してしまうことを修正
+- サーバー設定に有効な内容がないとき、MDM(=組織が端末を一括管理する仕組み)や `managed-settings.json` のルール(`cleanupPeriodDays` を除く)が無視される問題を修正。`sandbox.failIfUnavailable` のように起動を止める設定も効くようになった
+- macOSの管理プロファイルで `Settings` キーの下に書かれた設定が無視される問題を修正。そこの `cleanupPeriodDays` は古い会話を削除するようになった
+- 2.1.340 以降、認証情報ファイルが独自のトークンサービスを指している場合にVertexへのリクエストが拒否される問題を修正。まだ拒否される場合は、環境変数 `CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS` にそのホスト名を設定する
+- プロキシが必要なネットワークのデスクトップアプリで、AWSプロファイルがロールを引き受ける設定だとBedrockへのリクエストが失敗する問題を修正
+- `claude --teleport` がセッションのリンクを受け付けない問題と、`/teleport` が不要なのに再ログインを求める問題を修正
+- クラウドセッションで `/code-review` がリポジトリの REVIEW.md に従わない問題を修正
+- クラウドセッションで、メッセージに返答がないままになる、停止が効かない、巻き戻しで消したメッセージが復活する問題を修正
+- Claude in Chrome が別のセッションのブラウザに切り替わる問題と、接続が応答しなくなっているのに「ブラウザが接続されていない」と表示する問題を修正
+- `claude attach` を強制終了した後や他のプログラム終了後にターミナルやキーボード入力が使えなくなる問題を修正(Enterキーで復帰)
+- 素早く入力したり音声入力したりすると、「down」や「escape」などの単語がメニューや質問内でキー操作として扱われる問題を修正
+- フルスクリーンモードで、選択した文字がコピーされないことや、最下部までスクロールした後に新しい出力へ追従しない問題を修正
+- その他、非常に長いリストの項目欠け、リスト内の表がただの文字で表示される問題、ヒンディー語やベンガル語などの文字がウィンドウ右端で切れる問題など細かい不具合を修正
+- [Remote Control] 1回リクエストが拒否されると接続が終了する問題と、「Stop all tasks」を押した後に Claude が勝手に再開する問題を修正
+- [Remote Control] 再接続後にセッション名が変わってしまう問題と、新しい名前がVS Codeや Claude アプリに届かない問題を修正
+- [Remote Control] 安全対策によって会話が別のモデルに切り替えられたことが、スマートフォンやWebに通知されない問題を修正
+- Windows: アプリを終了した後もClaudeが実行したコマンドが動き続ける問題と、巻き戻した後もバックグラウンドコマンドが動き続ける問題を修正
+- Windows: VS Codeで信頼したフォルダがターミナルで再度確認される問題(およびその逆)を修正
+- Self-hosted runner: Anthropic のAPIから待機を求められたとき、ツール一覧が非常に長いとき、失敗または残ったgit fetchの後にセッションが開始できない問題を修正
+- Self-hosted runner: 開けるファイル数の上限に達するとすべてのセッションが終了する問題と、内部エラーの後にセッションが動いたまま残る問題を修正
+- Self-hosted runner: サーバーやプロキシがセッションを拒否したときにセッションの worktree が削除される問題と、別の会話を引き継いでしまう問題を修正
+- Self-hosted runner: セッション終了後フックが起動したプログラムが動いている間は runner が終了しない問題と、フックが出力し続けると時間制限や停止指示を無視する問題を修正
+- [VSCode] ウィンドウの再読み込みや Claude タブの別ウィンドウへの移動でセッションを開き直すと、入力欄の文字が消える問題を修正
+- [VSCode] 開いているフォルダがWindowsのネットワーク共有の最上位だと、チャットとセッション履歴が見えなくなる問題を修正
+- [VSCode] AWSサインインに1分以上かかると、Amazon Bedrock でチャットが始まらない問題を修正(待っている間にリンクとコードが表示される)
+- [VSCode] 5万文字を超える貼り付けテキストが拒否される問題を修正(約150KBまで添付可能)
+- [VSCode] 他の拡張機能やページ翻訳ツールがチャットの文字を書き換えると「Something went wrong」エラーが出る問題を修正
+- [VSCode] 努力レベルのスライダーを Max まで上げた後、新規セッションが Extra high で始まる問題を修正
+- [VSCode] `@terminal` の参照で別のターミナルの出力が送られる、または何も送られない問題を修正
+- [VSCode] Claude Code を開くリンクで、指示文が途中で切れたり文字化けしたりする問題を修正
+- [VSCode] ターミナル版の Claude が、ファイル内をクリックするまで開いているファイルを認識しない問題を修正
+- [VSCode] セッション履歴から待機中のチャットをアーカイブしても Claude が動き続ける問題を修正
+- [Claude Code on the web] 定期実行タスクが、セッションを起動できなかったときにスキップされることや、サブエージェントが作業中なのに完了と表示されることを修正
+- [Claude Code on the web] `/goal` で目標を設定すると、作業中の表示と Stop ボタンが消える問題を修正
+- [Code Review] URLのパス内のIDのような山括弧付きの仮名が、GitHubのレビューコメントから欠けることがある問題を修正
+
+■ 変更
+- 管理者向け(Claude Desktop): デスクトップ版では保存済みログインの非表示は一時停止される(テレメトリをオフにしている場合、またはClaude Code自身の設定でサンドボックスを有効にしているサードパーティープロバイダーを除く)
+- 管理者向け(Claude Desktop): 従来どおりアクセスを維持するには、管理設定で `sandbox.credentials.preset` を `&quot;none&quot;` にする。`parentSettingsBehavior: &quot;merge&quot;` がないと、そこに何か設定を書くだけでサンドボックスがオフになる
+- デモモード(`IS_DEMO`)とバックグラウンドセッションでも、フォルダを信頼するか確認するようになった。省略するには `~/.claude.json` の `projects[&quot;&lt;path&gt;&quot;].hasTrustDialogAccepted` を `true` にする(Windowsのパスは `/` を使う)
+- 信頼していない別のリポジトリ(サブモジュールなど)の worktree を使う前に、Claude が確認するようになった
+- 自動モードで、ユーザーが頼まない限り、Claude は自分が起動したプログラムだけを止めるよう指示されるようになった
+- 組織が制限している claude.ai のコネクタで、個別の設定がないツールは毎回使用前に確認するようになった
+- MCPのサインイン時のローカルポートの選び方を変更。プロバイダーが1つのポートしか受け付けない場合は `--callback-port` で指定する
+- 「You should know」プラグインがメモを表示する頻度を減らした
+- Gateway: Claude Desktop が廃止した `desktop` 設定がある場合、起動しない代わりに警告を出して起動するようにした
+- Windows: バックスラッシュを `PreToolUse` フックで二重にしたBashコマンドの大半を拒否するようにした。2.1.340 以降そのフックは不要で、`rm` が違うファイルを消す恐れがあるため、該当フックは削除する
+- Windows: ショートカット(`.lnk`)やシステムファイルを書き込み・移動・削除するBashコマンドは、実行前に確認するようにした
+- Self-hosted runner: セッション開始時のgitコマンドが変わった。`git` のラッパーは `symbolic-ref`、`for-each-ref`、`version`、`refs/worktree/` へのfetchなどの新しいコマンドを許可する必要がある
+- Self-hosted runner: ツール一覧が非常に長いセッションの開始方法が変わった。ラッパースクリプトは `--session-args-file`、`--sdk-url`、`CLAUDE_CONFIG_DIR` を引き継ぎ、このバージョン以降を起動する必要がある
+- [VSCode] 権限の確認や質問が出てもキーボードの入力先が入力欄のままになり、入力を続けられるようにした
+- [VSCode] チャットは、ホームフォルダを含め、信頼したフォルダでのみ開始されるようにした
+- [Claude Code on the web] セルフホスト環境でセッションを開始できないときのエラーが、リポジトリを準備できなかった、またはブランチやタグが見つからなかった、と具体的に表示されるようになった
+- [Remote Control] claude.ai/code で新しいセッションの開始場所を選ぶとき、先にコンピューター、次にそのフォルダを選ぶ方式にした
+- 会話の圧縮の高速化: `/compact`、自動圧縮、`/rewind` が下書きなしで直接要約を書くようになった
+- 多数のプラグインを入れている場合(特にWindows)の読み込み速度を改善
+- エージェント一覧画面を開いている間、終了したエージェントがすぐ使える状態で残る時間を、1時間から最大4時間にした
+- プラン承認で、「Yes」を選んだ状態で入力を始めると、その文字がClaudeへのフィードバックとして送られるようになった
+- LinuxとWSLで、サンドボックスを起動できないときに理由を表示するようにした
+- クラウドセッションで、ネットワーク設定によりサイトがブロックされたことを Claude が判別できるようになり、他のサイトを試し続けにくくなった
+- 管理設定で組織の自動モードをオフにすると、実行中のセッションにも、次に自動モードへ入った少し後に反映されるようになった
+- [VSCode] 長いチャットと、セッションが多い履歴の動作速度を改善</div>
+<details><summary>原文リリースノート (90件)</summary><ul><li>Added `customHeadersHelper`, a setting for a command that adds HTTP headers to model requests, for gateways that need a short-lived token</li>
+<li>Fixed sessions starting in auto mode when `&quot;defaultMode&quot;: &quot;default&quot;` is at the top level of your managed or user settings; they now start in manual mode</li>
+<li>Fixed plugins and skills from your claude.ai account not syncing when `DISABLE_TELEMETRY` or `DO_NOT_TRACK` is set, or when your editor&#x27;s telemetry is off in VS Code</li>
+<li>Fixed remote MCP servers asking you to sign in again after several sessions used them at once, and your answer to a server&#x27;s question sometimes being lost</li>
+<li>Fixed images sometimes being dropped from the conversation</li>
+<li>Fixed compaction failing in conversations with many large images, and some turns that read many large files ending with &quot;Autocompact is thrashing&quot;</li>
+<li>Fixed scheduled tasks sometimes running in several sessions at once, or not running in a background session that was restarted</li>
+<li>Fixed background sessions sometimes repeating their first prompt or a tool call after a restart</li>
+<li>Fixed background sessions on macOS losing their sign-in and network access after you log out of your Mac; they now restart the next time you open `claude agents`</li>
+<li>Fixed auto mode denying some actions on models such as Sonnet 5.5 and Haiku 5.5; its notice about billed safety checks now waits for your answer</li>
+<li>Fixed &quot;Always allow&quot; rules being asked for again after you accept a plan in the desktop app or an IDE</li>
+<li>Fixed resumed sessions sometimes missing earlier messages in `claude -p`, and refusing edits to files that hadn&#x27;t changed</li>
+<li>Fixed `claude -p` printing a blank line, instead of the error, when a built-in command such as `/compact` fails</li>
+<li>Fixed `/model` and `/fast` sometimes saying that fast mode is on when it isn&#x27;t</li>
+<li>Fixed memory growing by a gigabyte or more when Claude edits large files many times in one turn, in the desktop app, VS Code and `claude -p`</li>
+<li>Fixed Claude working outside its worktree after you rewind or edit a message in the desktop app</li>
+<li>Fixed Claude&#x27;s `pkill` commands on macOS sometimes ending other sessions in the desktop app</li>
+<li>Fixed `claude doctor`, `claude update`, `/status` and plugin installs hanging for up to 10 minutes when npm or git doesn&#x27;t respond</li>
+<li>Fixed freezes when you expand a very large diff, import another agent&#x27;s settings with thousands of MCP servers, or change thousands of files that a `FileChanged` hook watches</li>
+<li>Fixed finished subagents not getting your messages after you move a session to the background</li>
+<li>Fixed the agents view forgetting your `/model`, `/effort` and `/fast` choices for new sessions after an update</li>
+<li>Fixed failed Xcode, Swift and Android Gradle test runs not being marked as failed when their output was piped through another command</li>
+<li>Fixed Claude Code sometimes undoing another program&#x27;s edit to `settings.json`, and deleting mistyped permission rules before it could warn you about them</li>
+<li>Fixed MDM and `managed-settings.json` rules, except `cleanupPeriodDays`, being ignored when server settings hold nothing valid; they can now stop startup (`sandbox.failIfUnavailable`)</li>
+<li>Fixed settings in a macOS managed preferences profile being ignored when they&#x27;re under a `Settings` key; a `cleanupPeriodDays` there now deletes older conversations</li>
+<li>Fixed Vertex requests being refused since 2.1.340 when your credential file names your own token service; if they still are, set `CLAUDE_CODE_GOOGLE_CREDENTIAL_HOSTS` to its host in the environment</li>
+<li>Fixed Bedrock requests failing in the desktop app on networks that need a proxy, when your AWS profile assumes a role</li>
+<li>Fixed `claude --teleport` not accepting session links, and `/teleport` asking you to sign in again when it didn&#x27;t need to</li>
+<li>Fixed `/code-review` not following a repository&#x27;s REVIEW.md in cloud sessions</li>
+<li>Fixed cloud sessions sometimes leaving a message unanswered, ignoring Stop, or bringing back a message that a rewind had removed</li>
+<li>Fixed Claude in Chrome switching to another session&#x27;s browser, and saying that no browser is connected when the connection had stopped answering</li>
+<li>Fixed the terminal being left unusable when `claude attach` is killed, and the keyboard staying stuck after another program exits; pressing Enter now brings it back</li>
+<li>Fixed words like &quot;down&quot; or &quot;escape&quot; acting as keys in menus and questions when you type quickly or dictate</li>
+<li>Fixed fullscreen mode sometimes not copying the text you selected, and not following new output after you scroll to the bottom</li>
+<li>Fixed missing items in very long lists, tables inside lists showing as plain text, and Hindi, Bengali and similar text being cut at the right edge of the window</li>
+<li>Remote Control: Fixed the connection ending after one refused request, and Claude starting again by itself after you press Stop all tasks</li>
+<li>Remote Control: Fixed session titles changing after a reconnect, and new names not reaching VS Code or the Claude apps</li>
+<li>Remote Control: Fixed phones and the web not telling you when a safeguard switched the conversation to another model</li>
+<li>Windows: Fixed commands that Claude runs continuing after you quit the app, and background commands after you rewind</li>
+<li>Windows: Fixed folders that you trusted in VS Code being asked about again in a terminal, and the other way round</li>
+<li>Improved compaction speed: `/compact`, auto-compact and `/rewind` now write the summary directly, without a draft first</li>
+<li>Improved how quickly plugins load when you have many, especially on Windows</li>
+<li>Improved the agents view: while it&#x27;s open, agents that have finished usually stay ready for up to 4 hours instead of one</li>
+<li>Improved plan approval: if you start typing while &quot;Yes&quot; is selected, your words now go to Claude as feedback</li>
+<li>Improved Linux and WSL: Claude Code now says why when the sandbox can&#x27;t start</li>
+<li>Improved cloud sessions: Claude can now tell when your network settings blocked a site, so it&#x27;s less likely to try other sites</li>
+<li>Improved managed settings: turning auto mode off for your organization now also applies to running sessions, soon after they next enter auto mode</li>
+<li>Changed sandboxed commands to no longer read saved SSH, cloud and similar logins by default; allow one with `sandbox.filesystem.allowRead`, or all with `sandbox.credentials.preset` set to `&quot;none&quot;`</li>
+<li>Changed for Claude Desktop admins: hiding saved logins is paused in Desktop, except with telemetry off, or on third-party providers where Claude Code&#x27;s own settings turn on the sandbox</li>
+<li>Changed for Claude Desktop admins: to keep access, set `sandbox.credentials.preset` to `&quot;none&quot;` in managed settings; without `parentSettingsBehavior: &quot;merge&quot;`, any setting there turns the sandbox off</li>
+<li>Changed demo mode (`IS_DEMO`) and background sessions to ask for folder trust; to skip it, set `projects[&quot;&lt;path&gt;&quot;].hasTrustDialogAccepted` to `true` in `~/.claude.json` (use `/` in Windows paths)</li>
+<li>Changed Claude to ask before it uses a worktree of another repository, such as a submodule, that you haven&#x27;t trusted</li>
+<li>Changed `claude -p` to stop before continuing another account&#x27;s or API key&#x27;s session (rolling out). `--allow-account-switch` or `CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG=1` lets it continue</li>
+<li>Changed auto mode to tell Claude to stop only the programs it started, unless you ask it to stop another</li>
+<li>Changed claude.ai connectors that your organization limits: tools without a setting of their own now ask before every use</li>
+<li>Changed how MCP sign-in picks its local port: if your provider accepts only one port, set it with `--callback-port`</li>
+<li>Changed the &quot;You should know&quot; plugin to show notes less often</li>
+<li>Changed key hints in dialogs to lower case, such as `enter to confirm`; update any scripts that look for the old text</li>
+<li>Gateway: Changed the gateway to start with a warning, instead of not starting, when a `desktop` setting is one that Claude Desktop has removed</li>
+<li>Windows: Changed Bash to refuse most commands whose backslashes a `PreToolUse` hook doubled. Remove such a hook: since 2.1.340 it isn&#x27;t needed, and it can make `rm` delete the wrong files</li>
+<li>Windows: Changed Bash commands to ask before they write, move or delete shortcuts (`.lnk`) and system files</li>
+<li>Self-hosted runner: Added `--health-host 127.0.0.1`, a `/readyz` page on the orchestrator, and metrics for refused model requests and for how sessions are released</li>
+<li>Self-hosted runner: Added startup warnings for hooks that can&#x27;t run and host config that can&#x27;t be read</li>
+<li>Self-hosted runner: Fixed sessions failing to start when Anthropic&#x27;s API asked the runner to wait, when their tool lists were very long, and after some failed or leftover git fetches</li>
+<li>Self-hosted runner: Fixed all sessions ending when the runner ran out of open files, and sessions left running after the runner had an internal error</li>
+<li>Self-hosted runner: Fixed sessions&#x27; worktrees being deleted when the server or a proxy refused the session, and sessions picking up another conversation</li>
+<li>Self-hosted runner: Fixed the runner not exiting while a program that a post-session hook started still runs, and ignoring time limits and shutdowns when a hook prints without end</li>
+<li>Self-hosted runner: Changed the git commands that start a session; a `git` wrapper must allow new ones, such as `symbolic-ref`, `for-each-ref`, `version` and fetches into `refs/worktree/`</li>
+<li>Self-hosted runner: Changed how sessions with very long tool lists start: a wrapper script must pass on `--session-args-file`, `--sdk-url` and `CLAUDE_CONFIG_DIR`, and start this version or newer</li>
+<li>[VSCode] Fixed text in the message box being lost when a session reopens after a window reload, or when the Claude tab moves to another window</li>
+<li>[VSCode] Fixed chats and session history going missing when the open folder is the top of a Windows network share</li>
+<li>[VSCode] Fixed chats not starting on Amazon Bedrock when the AWS sign-in takes longer than a minute; its link and code now show while you wait</li>
+<li>[VSCode] Fixed pasted text over 50,000 characters being refused: up to about 150 KB is now attached</li>
+<li>[VSCode] Fixed &quot;Something went wrong&quot; errors when another extension or a page translator changes the chat&#x27;s text</li>
+<li>[VSCode] Fixed new sessions starting at Extra high effort after you moved the effort slider up to Max</li>
+<li>[VSCode] Fixed `@terminal` mentions sending another terminal&#x27;s output, or none</li>
+<li>[VSCode] Fixed links that open Claude Code cutting off or garbling their prompt</li>
+<li>[VSCode] Fixed Claude in the terminal not knowing which file is open until you click in it</li>
+<li>[VSCode] Fixed Claude continuing to run after you archive an idle chat from Session history</li>
+<li>[VSCode] Improved the speed of long chats, and of session history with many sessions</li>
+<li>[VSCode] Changed permission prompts and questions to leave the keyboard in the message box, so you can keep typing when one appears</li>
+<li>[VSCode] Changed chats to start only in folders that you trust, including your home folder</li>
+<li>[Claude Code on the web] Added automatic resuming of subagents after a cloud session restarts; you can still answer their permission prompts</li>
+<li>[Claude Code on the web] Fixed recurring scheduled tasks sometimes being skipped when their session couldn&#x27;t start, and showing as finished while subagents were still working</li>
+<li>[Claude Code on the web] Fixed the working indicator and Stop button disappearing after you set a goal with `/goal`</li>
+<li>[Claude Code on the web] Improved the error when a session can&#x27;t start in a self-hosted environment: it can now say that the repository couldn&#x27;t be prepared or the branch or tag couldn&#x27;t be found</li>
+<li>[Remote Control] Added &quot;Compare against&quot; to a session&#x27;s Changes pane at claude.ai/code, to compare its pushed commits with another GitHub branch</li>
+<li>[Remote Control] Improved choosing where a new session starts at claude.ai/code: you now pick a computer first, then one of its folders</li>
+<li>[Claude Tag] Added a read-only level for github.com repositories in admin settings, so Claude can read a repository from Slack but can&#x27;t push or comment</li>
+<li>[Code Review] Fixed placeholder names in angle brackets, such as an ID in a URL path, sometimes missing from review comments on GitHub</li></ul></details>
+</article>
+<article>
+<h2>v2.1.340 <span class="date">2026-12-09</span></h2>
 <div class="summary">【概要】
 管理者向け設定の追加と多数の不具合修正に加え、一部の動作が変わった版。
 
@@ -11099,223 +11293,6 @@ Haiku 5.5の追加に加え、`←`でのバックグラウンド移動や各種
 <li>[Claude Tag] Fixed the note under Claude&#x27;s Slack messages saying it answered on a fallback model, and why, disappearing when Claude later edited that message</li>
 <li>[Code Review] Fixed the organization menu in Code Review&#x27;s &quot;Add a repository&quot; dialog showing only a few of your GitHub organizations; it now loads more as you scroll</li>
 <li>[Code Review] Improved the Code Review check run to say when your repository&#x27;s REVIEW.md wasn&#x27;t applied, for example on a very large pull request or when REVIEW.md is a symbolic link</li></ul></details>
-</article>
-<article>
-<h2>v2.1.284 <span class="date">2026-09-29</span></h2>
-<div class="summary">【概要】
-Sonnet5.5を追加し、応答が壊れる不具合や表示崩れを幅広く修正、VSCodeとSlack等連携の使い勝手も改善。
-
-【重要】
-- Claude Sonnet 5.5を追加し、Anthropic APIでSonnetモデルの既定になった(影響: Sonnetモデルを既定のまま使っている人)
-- 権限モードを明示的に設定していないと、ターミナルとVS Codeが自動モードで起動するようになった(影響: `permissions.defaultMode`を設定せず使っている人)
-- 通信が乱れた際に「JSON Parse error」などの生のエラーがそのまま表示される不具合を修正(影響: ほぼ全ての利用者)
-
-【詳細】
-
-■ 新機能
-- Claude Sonnet 5.5(モデルID: claude-sonnet-5-5)を追加。Anthropic APIでSonnetモデルの既定になり、一度に扱えるやり取りの分量(コンテキスト)が100万トークンまで広がった(料金は入力100万トークンあたり2ドル、出力10ドル、キャッシュ読み込みは0.20ドル)
-- 自動モードで作業フォルダの外にあるファイルを読もうとした際の確認画面に、「今回だけ許可して次回また聞く」という選択肢を追加
-- Claudeアプリのゲートウェイ(社内で利用状況をまとめて管理する仕組み)利用時、`/usage`画面やステータスバーの表示に金額(例: 「今月の利用額 271.40ドル/500.00ドル」)が加わり、ステータスバー用データにも使用額・上限額・集計期間が追加された
-- `/effort`の効果レベルの上げ下げやUltracodeの切り替えを、`keybindings.json`で好きなキーに割り当てられるようになった
-- claude.aiの有料プラン利用者向けに、`/help`とコマンド一覧に`/rate-limit-options`を追加し、利用上限の通知が案内するコマンドを実際に見つけられるようにした
-- 対話画面で`/mcp reconnect all`を実行すると、接続に失敗した・認証が必要なMCPサーバー(外部ツール連携先)をまとめて再接続できるようになった
-- Claudeアプリのゲートウェイで、管理者が設定した利用可能モデルの一覧が空だったり、起動時に使うモデルを含めていなかったりする場合に、起動時の警告が表示されるようになった
-- Claudeアプリのゲートウェイのテレメトリ(利用状況の計測データ)を、Google Cloudの認証情報でそのままGoogle CloudのOTLPエンドポイントに送れるようになった
-- Claudeアプリのゲートウェイと認証基盤の間で、証明書を使ったクライアント認証に対応。クライアントシークレットではなく証明書で認証する認証基盤でも接続できるようになった
-- [VSCode] 各メッセージの上に時刻を表示し、日付が変わる行には日付も表示するオプションを追加(既定は無効)
-- [VSCode] プラグイン管理画面に読み込みエラーを表示し、無効化・アンインストール・コピーができるポップアップを追加
-- [VSCode] 「Effort」スライダーの下にUltracodeのオン/オフ切り替えを追加。モデル表示には効果レベルにかかわらず「・Ultracode」と表示される
-- [Slack等連携] スレッドやチャンネルの既定、個人のDMで使うモデルを「Opus(最新)」のようにモデルの系統単位で選べるようになり、新しいモデルが出てもそのまま追従する
-- [Slack等連携] 管理画面の分析グラフに、組織全体の利用上限に対する使用済み金額と割合を表示するようになった
-
-■ 修正
-- 通信が途中で乱れた際に「JSON Parse error」や「undefined is not an object」といった生のエラーがそのまま表示されたり、回答に「undefined」という文字が書き込まれたりしていた不具合を修正。今後は自動的に再試行するか、応答が中断された旨が表示される
-- サーバーが混雑・エラーを返した直後がClaudeの思考過程の直後だと、再試行されず会話が終了してしまっていた不具合を修正
-- 長い会話を要約しても「Prompt is too long(入力が長すぎる)」というエラーが出続けることがあった不具合を修正。要約後もまだ長い場合は直近のやり取りをより多く削って再度要約する
-- 使用中のモデルが利用できず代替モデルも無い場合、本来の案内(詳細ページへのリンク付き)ではなく素っ気ないメッセージだけが表示されていた不具合を修正
-- Agent SDKのセッションで、メッセージ内の画像情報が壊れているとクラッシュし、壊れた文書ファイルがあるとそれ以降の全てのやり取りが失敗していた不具合を修正。壊れた画像は説明文に置き換わるようになった
-- 中断していたセッションを再開した際、接続処理中のMCPサーバーへのツール呼び出しが失敗していた不具合を修正。サーバーの接続完了を最大10秒待つようになった
-- 利用状況確認が利用制限やログイン拒否を受けた後、`/usage`・`/extra-usage`・IDEの利用状況表示が問い合わせを繰り返していた不具合を修正。問い合わせ間隔を徐々に広げるようにした
-- 管理者設定でMCPサーバーの利用がプラグイン経由に限定されている場合、`claude mcp add`が実際には読み込まれない設定を保存しつつ「成功」と表示していた不具合を修正
-- `/plugin`の設定画面で、真偽値の項目が自由入力になっていたり、数値項目に無効な値を入力できたり、←→キーでタブが切り替わり入力できなかったりした不具合を修正
-- 環境変数`ANTHROPIC_FOUNDRY_RESOURCE`の値が検証されずそのまま接続先ホスト名に使われていた不具合を修正。リソース名として不正な値は拒否されるようになった
-- Claudeアプリのゲートウェイ経由でClaude Desktopを使うと、100万トークンのコンテキスト(一度に扱えるやり取りの分量)を選べなかった不具合を修正
-- シェルモードで↓キーを押すと隠れたバックグラウンドタスクの選択肢が選ばれ、Backspace/Ctrl+Uで入力を編集できなくなっていた不具合を修正
-- Windowsで有効なプラグインが多いとBashツールが起動に失敗することがあった不具合を修正
-- 古いgit(2.39より前)では、必要なファイルだけ取得する設定を使うプラグインマーケットプレイスの取得結果が空になり、既存のローカルコピーを上書きしてしまう不具合を修正
-- macOSとLinuxで、会話全体を保存して後から見返せる表示モードで`[`キーを押すと、セッション開始前からターミナルにあった表示内容が消えてしまう不具合を修正
-- 全画面表示で、スクロールして過去を見ている最中に返信の表示が終わると、表示位置が勝手に飛んでしまう不具合を修正
-- `/config`や`/plugin`のタブ切り替え画面での不具合を修正。収まりきらないタブは単語ごと次の行に送られるようになった
-- その他、モデル一覧の残り件数表示や閉じるキー割り当て時の入力ずれなど、細かい表示上の不具合を修正
-- `/keybindings`が、実際には何も起きない操作にBackspace/Deleteキーの割り当てを書き出してしまっていた不具合を修正
-- vimモードで、非常に速い入力や貼り付け検知を伴わない貼り付けの直後に`.`キーでの繰り返しが効かなかったり、繰り返し後に入力モードのまま残ってしまったりした不具合を修正
-- vimモードで、最終行の削除や末尾でのコピー操作の後、カーソルが画像を示す記号の先頭に残り、削除や置換で画像表示が壊れていた不具合を修正
-- ターミナルにフォーカスが戻った瞬間に押したキーが、Remote Control(遠隔操作)の有効化確認への回答として扱われてしまっていた不具合を修正
-- ホームフォルダでClaude Codeを起動すると、表示方法の切り替えやアップデート後にフォルダの信頼確認が再度表示されていた不具合を修正
-- プロジェクト外から`.claude/rules`に読み込まれたルールファイルが、外部インポートの承認確認を出さずに無視されていた不具合を修正。`.claude`フォルダ自体が外部を指している場合も承認確認が出るようになった
-- 管理設定で権限ルールをプラグイン経由に限定していても、マーケットプレイスやclaude.ai、npm経由のプラグインが自分のツールを事前承認済みにできてしまっていた不具合を修正。Anthropic公式または管理設定が信頼する提供元のみ事前承認が有効なままになる
-- `claude plugin install`の初回実行が依存関係のバージョン不一致で失敗しても、プラグインが有効・導入済みとして記録されたまま残ってしまっていた不具合を修正
-- 失敗したフックの標準エラー出力が、標準出力への書き込みがあると記録されず、出力が無い失敗フックは何も記録されていなかった不具合を修正。失敗したフックは終了コードも記録されるようになった
-- ElicitationフックやElicitationResultフックが返す拒否の指示が無視されていた不具合を修正
-- Claude Desktopなど`SendMessage`ツールを持たない形で起動したセッションにも、他セッションへメッセージを送るよう指示が出てしまっていた不具合を修正
-- Claudeアプリからスマートフォンの写真をRemote Control経由で送ると、編集のためターミナル側に呼び戻した際に写真が失われる不具合を修正
-- 利用上限による自動待機中にメッセージを入力すると、その発言が再び上限に達した場合に自動続行設定の管理下から外れてしまっていた不具合を修正
-- 最上位のMaxプラン利用者にも`/upgrade`を勧める警告が出ていた不具合を修正。`/usage-credits`が使える場合はそちらを案内するようになった
-- Explore用のサブエージェントが、認識できないモデルIDのセッションだとOpusに切り替わってしまっていた不具合を修正。指定モデルをそのまま引き継ぐようになった
-- `/loop`の自動ペース調整モードで、進捗報告が実際には表示されないことが多かった不具合を修正。各更新とループ終了時の結果が目に見えるテキストとして書かれるようになった
-- macOSやLinuxでClaudeデスクトップアプリが作成した作業用の複製フォルダから`/ultrareview`を実行すると、アップロードに失敗していた不具合を修正
-- Linuxでサンドボックス化したBashコマンドが、書き込み禁止かつ読み取り禁止のフォルダを含む作業フォルダで起動できなかった不具合を修正
-- アーティファクトのデータベース書き込み結果が、閲覧者専用の個人領域への書き込みを全閲覧者から見えると伝えてしまっていた不具合を修正。「閲覧のみ」の権限段階を追加した
-- サインイン時の所属グループ数が多い認証基盤からのリクエストに、Claudeアプリのゲートウェイが常にエラーを返していた不具合を修正。リクエストヘッダーを256KiBまで許容するようになった
-- [VSCode] Memoryダイアログから「Reload Claude」を実行すると、編集中のファイルが保存前に再起動してしまっていた不具合を修正
-- [VSCode] 復元されたタブが、別のClaudeプロセスで既に開いている会話をそのまま開いてしまっていた不具合を修正。確認を挟むようになった
-- [VSCode] Focusビューで展開したセクションが、サブエージェントの作業中などに勝手に閉じてしまっていた不具合を修正
-- [VSCode] `/model`と入力してEnterを押すと、モデル選択画面が開かず使い方の説明文が表示されていた不具合を修正
-- [VSCode] Vertex・Bedrock・Foundry利用時に送信後`/feedback`が拒否されていた不具合を修正。ターミナル版と同様この端末にレポートが保存されるようになった
-- [VSCode] ウィンドウ再読み込み時、サインインがPython拡張機能の準備完了を最大1分待ってしまっていた不具合を修正
-- [VSCode] 拡張機能の再起動後に応答しなくなっていたタブを修正。元の会話に戻るようになった
-- [VSCode] 送信元の記録が無い他エージェントからのメッセージが、構造化データのまま表示されていた不具合を修正
-- [VSCode] 他のエージェント・セッション・チャンネルからのメッセージが再読み込み後に消えてしまっていた不具合を修正
-- [VSCode] 自分で入力した`/mcp`・`/config`・`/settings`コマンドが拡張機能側のダイアログに隠され実行されなかった不具合を修正
-- [VSCode] やり取りが無いときにEscapeキーを押すと全てのバックグラウンドエージェントが停止してしまっていた不具合を修正
-- [VSCode] プラグインのインストールリンクが同名の既存マーケットプレイスを上書きしてしまっていた不具合を修正
-- [VSCode] 大きなテキストファイルを添付したメッセージで、要約後に「Prompt is too long」エラーが出ていた不具合を修正
-- [VSCode] パスに半角英数字以外の文字・空白・かっこを含むファイルへのチャット内リンクが開かなかった不具合を修正
-- [クラウド上のセッション] オフライン状態でルーティン(定型処理)の編集・複製をすると「読み込み中」と表示され続けていた不具合を修正。オフラインである旨が表示されるようになった
-- [Slack等連携] GitHub Enterpriseのホスト名にアンダースコアが含まれる場合、旧版の連携アプリの進捗カードやリンクプレビューにリポジトリ名や「Create PR」ボタンが表示されない不具合を修正
-- [Slack等連携] Claudeの起動を許可していない環境設定のチャンネルで、Claudeが何も応答せず沈黙していた不具合を修正。管理者への問い合わせを促す通知を投稿するようになった
-- [Code Review] GitHubアプリ側で未提出のレビューがプルリクエストに残っていると、レビューを投稿せずに終了していた不具合を修正。先に投稿を再試行するようになった
-
-■ 変更
-- 対話画面のターミナルおよびVS Codeで、権限モードの設定が無い場合の初期状態が自動モードになった。`permissions.defaultMode`を設定していればそちらが優先される
-- Ultracodeが`/effort`内の独立した切り替えになり、効果レベルを強制的に最大まで上げることはなくなった。どの効果レベルでも有効にしておける
-- 通信が途中で切れた際の再試行が、そのリクエスト全体の再試行回数と同じ上限を共有するようになり、失敗し続けるリクエストはより早く諦めるようになった
-- Sonnetモデルの安全機構がメッセージに反応した際の通知が、理由の説明と編集して送り直すための案内を含むようになった
-- Opusモデルを固定しているセッションで安全関連のモデル切り替えが起きた場合、Anthropic API利用時は固定したモデルではなく状況ごとに適切な切り替え先が選ばれるようになった
-- 非対話的な実行の最初のやり取りで、待機時間を0に設定していても、指定されたMCPサーバーの接続完了を最大2秒待つようになった
-- `/recap`は、チャットのスレッド経由や定型処理・Webhook経由で呼び出された場合には短い断り文を返すだけになった。ターミナルなど他の経路からの利用は従来通り
-- `/artifacts`のフィルタタブがタイトルの横に一言のラベルで表示されるようになり、`/config`などと同じ見た目に統一された
-- アーティファクトの公開機能が、ネットワーク共有上のファイルの公開を拒否するようになった(ドライブとして追加済みの場合を除く)
-- 利用上限による待機画面を改善。状態とカウントダウン、クレジット購入の案内が一つのまとまりとして表示され、重複表示がなくなった
-- Chrome版Claudeでプレフィックスを付けずにツールを呼び出した際のエラー表示を改善。呼び出すべきツール名を案内するようになった
-- Monitorのイベント一覧を改善。各行に実際の出力内容が表示され、変化のない行が繰り返し表示されなくなった
-- Workflowツールのサンドボックス(隔離実行環境)を改善し、非同期処理のエラーへの耐性を高めた
-- 設定ファイルのうち実際に使われている部分だけを読み込むようにして、起動時間とメモリ使用量を改善した
-- `/claude-api`を改善。効果の小さい言い回し修正に処理を費やさなくなり、追加ページも外部通信なしで開けるファイルとして生成されるようになった
-- `/tasks`・`/copy`・`/hooks`などの一覧表示を改善。項目名の後ろの詳細情報の並びが整うようになった
-- `claude plugin marketplace add`を改善。同名で提供元が異なる既存のマーケットプレイスを置き換える場合、その旨と元に戻す方法を案内するようになった
-- サインイン必須の管理設定とAPIキー等が同時に設定されている場合の起動拒否メッセージを改善。使われている認証情報の種類・場所・削除方法を案内するようになった
-- auto-memory(自動で記憶を読み込む機能)を改善。目に見えない文字やClaude Codeの表記を装ったタグが、Claudeに渡る前に無害化されるようになった
-- `claude remote-control`を改善。まだ信頼していないフォルダで実行すると、終了せずフォルダの信頼確認を求めるようになった
-- アーティファクトのページを改善。Claudeの設計方針がページ自体に書き込まれ、既存の名前がページタイトルに使われるようになった
-- Artifactツールを改善。claude.aiのリンクなどが渡された場合、処理を止めず正しいリンクや内容を尋ね返すようになった
-- [VSCode] `CLAUDE_CONFIG_DIR`設定が絶対パスの場合のみ適用されるようになり、会話を引き継ぐターミナルにも渡されるようになった
-- [Slack等連携] サインインしていない利用者から@メンションされるたびに、個別のサインイン案内を送るようになった
-- [Slack等連携] 管理画面の「Notify members now」を改善。一度の操作でEnterprise Grid配下の全ワークスペースに通知が届くようになった
-- [Slack等連携] オンデマンドで実行環境を起動する自己ホスト環境での待機通知を改善。起動状況の詳細が分かるようになった
-- [Slack等連携] チャンネル管理者追加が、Slackワークスペースの接続確認に失敗した際のエラー表示を改善
-- [Slack等連携] 管理画面のチャンネル別アクセス一覧を改善。自動参加条件に紐づく連携ツール・リポジトリ・プラグインとその設定元が分かるようになった
-- [Slack等連携] チャンネル管理者としてリポジトリを追加する際、GitHubでの管理者権限が確認できない場合に再サインインを案内するようになった</div>
-<details><summary>原文リリースノート (100件)</summary><ul><li>Added Claude Sonnet 5.5 (`claude-sonnet-5-5`), now the default Sonnet model on the Anthropic API — 1M context, $2/$10 per Mtok with $0.20/Mtok cache reads</li>
-<li>Added a &quot;Yes, but ask again next time&quot; answer to auto mode&#x27;s prompt before a read outside the working directories, so you can allow that one read and still be asked about later ones</li>
-<li>Added dollar amounts to the Claude apps gateway spend limit in `/usage` and the status line (for example &quot;$271.40 / $500.00 spent this month&quot;) when the gateway runs this version or later; the status line&#x27;s `rate_limits.spend_limit` also gains `used_usd`, `limit_usd` and `period`</li>
-<li>Added `effortSlider:decreaseEffort`, `increaseEffort` and `toggleUltracode` keybinding actions, so the `/effort` slider&#x27;s arrow and Tab keys can be rebound in `keybindings.json`</li>
-<li>Added `/rate-limit-options` to `/help` and the command menu for claude.ai subscribers, so the usage-limit notices that mention it point to a command you can find</li>
-<li>Added `/mcp reconnect all` in the interactive terminal to retry every MCP server that failed to connect or needs authentication at once</li>
-<li>Added Claude apps gateway startup warnings when a managed policy&#x27;s `availableModels` is empty, or leaves out the model Claude Code starts on without setting `model` or `enforceAvailableModels`</li>
-<li>Added `auth: { google: {} }` for Claude apps gateway `telemetry.forward_to` destinations, so telemetry can be exported straight to Google Cloud&#x27;s OTLP endpoint using the gateway&#x27;s Google Cloud credentials</li>
-<li>Added certificate client authentication (`private_key_jwt`) between the Claude apps gateway and its identity provider, for identity providers that issue certificate credentials instead of client secrets</li>
-<li>Fixed a damaged response stream showing raw errors such as &quot;JSON Parse error&quot; or &quot;undefined is not an object&quot;, or writing the word &quot;undefined&quot; into an answer, instead of being retried or reported as an interrupted response</li>
-<li>Fixed an overloaded or server error arriving right after a thinking block ending the turn with an error instead of being retried</li>
-<li>Fixed &quot;Prompt is too long&quot; errors that persisted after compacting: when the compacted request is still too long, Claude Code now compacts once more, keeping less of the recent conversation</li>
-<li>Fixed a session whose model is unavailable, with no fallback model left, showing a bare &quot;is currently unavailable&quot; message (or &quot;Something went wrong&quot; in cloud sessions) instead of the model-unavailable notice and its Learn more link</li>
-<li>Fixed Agent SDK sessions crashing when a user message contains an image with a malformed `source`, and failing on every later turn after a malformed document block; a malformed image is now replaced with an explanatory note</li>
-<li>Fixed MCP tool calls in a resumed session failing with &quot;No such tool available&quot; while their server was still connecting; the call now waits up to 10 seconds for the server</li>
-<li>Fixed repeated calls to the plan-usage endpoint after it rate-limits or rejects your login: `/usage`, `/extra-usage` and IDE usage views now back off instead of re-asking</li>
-<li>Fixed `claude mcp add` reporting success when managed settings restrict MCP servers to plugins; it now refuses and says what to do, instead of saving a server that never loads</li>
-<li>Fixed the `/plugin` configure screen: boolean options are now a true/false choice instead of free text, number options refuse invalid input, and ←/→ change an options field instead of switching tabs</li>
-<li>Fixed `ANTHROPIC_FOUNDRY_RESOURCE` being interpolated into the Foundry endpoint host unvalidated; a value that is not a plain resource name is now refused</li>
-<li>Fixed Claude Desktop behind a Claude apps gateway offering no 1M context option: the gateway now marks each 1M-capable model for Desktop automatically</li>
-<li>Fixed ↓ in shell mode selecting a hidden background-tasks pill, which stopped Backspace and Ctrl+U from editing the prompt</li>
-<li>Fixed Bash tool failing on Windows with many plugins enabled: plugin `bin/` directories that don&#x27;t exist are no longer added to PATH, and inherited entries aren&#x27;t added twice</li>
-<li>Fixed `sparsePaths` plugin marketplaces cloning empty and replacing a working local copy on older git (before 2.39), which failed every refresh with &quot;marketplace.json file is no longer present&quot;</li>
-<li>Fixed fullscreen rendering erasing the terminal output above the session when `[` in transcript mode writes the conversation to scrollback (macOS and Linux)</li>
-<li>Fixed fullscreen scroll position jumping to the previous message or to the bottom when a reply finished streaming while scrolled up</li>
-<li>Fixed tab bars in dialogs such as `/config` and `/plugin` breaking the title and tab labels mid-word in a narrow terminal; a tab that doesn&#x27;t fit now moves to the next line whole</li>
-<li>Fixed the `/model` picker showing &quot;+1 model&quot; below the list after scrolling to the last model; the count now covers only the models below the visible rows</li>
-<li>Fixed `/keybindings` writing Backspace and Delete bindings for a footer action that does nothing into the generated `keybindings.json`</li>
-<li>Fixed a rebound agent panel close key (`footer:close`) typing &quot;x&quot; instead of itself on the row of the agent you&#x27;re viewing</li>
-<li>Fixed vim mode `.` not repeating text typed very fast (for example over ssh or in tmux) or pasted without bracketed paste, and leaving the prompt in INSERT mode after repeating a change with nothing typed (such as `cw` then Esc)</li>
-<li>Fixed vim mode leaving the cursor on an image placeholder&#x27;s opening bracket after `dd` on the last line or `yy` at the end of the prompt, where `r` or `x` would break or delete the image</li>
-<li>Fixed a key pressed the instant the terminal regained focus answering the Remote Control enable prompt before its short safety delay restarted</li>
-<li>Fixed the workspace trust dialog appearing a second time after switching renderers or updating when Claude Code was started in the home directory</li>
-<li>Fixed rules symlinked into `.claude/rules` from outside the project being skipped without ever showing the external-imports approval prompt; a `.claude` directory symlinked from outside the project now asks for the same approval</li>
-<li>Fixed plugins from marketplaces, claude.ai and npm pre-approving their own tools via `allowed-tools` under managed `allowManagedPermissionRulesOnly`; only plugins from an official Anthropic source or a source that managed settings vouch for keep that pre-approval</li>
-<li>Fixed a failed first `claude plugin install` leaving the plugin enabled and recorded when a dependency&#x27;s version range could not be met</li>
-<li>Fixed the debug log dropping a failed hook&#x27;s stderr when the hook also wrote to stdout, and logging nothing for a failed hook with no output; failed hooks now also log their status code</li>
-<li>Fixed `{&quot;decision&quot;:&quot;block&quot;}` returned by Elicitation and ElicitationResult hooks being ignored; it now declines the MCP elicitation, as exit code 2 does</li>
-<li>Fixed sessions launched without the `SendMessage` tool (such as by Claude Desktop) still being told to message other sessions with it</li>
-<li>Fixed a photo sent from the Claude app over Remote Control being lost when its queued message was pulled back into the terminal prompt to edit, and the cursor moving one character for a photo with no caption</li>
-<li>Fixed typing a message during an automatic usage-limit wait taking the wait out of the &quot;Continue automatically at usage limit&quot; setting&#x27;s control when that turn hit the limit again</li>
-<li>Fixed usage-limit warnings suggesting `/upgrade` to users already on the highest Max plan; the warnings and `/upgrade` itself now point at `/usage-credits` when it is available</li>
-<li>Fixed the Explore subagent switching to Opus on the Claude API when the session runs a model ID Claude Code doesn&#x27;t recognize, such as a custom model behind a proxy; Explore now inherits that model</li>
-<li>Fixed `/loop` status updates in self-paced mode often not being shown because Claude wrote them only in its reasoning; Claude now writes each update, and the outcome when the loop stops, as visible text</li>
-<li>Fixed `/ultrareview` failing to upload the working tree when started from a git worktree that the Claude desktop app created on macOS or Linux</li>
-<li>Fixed sandboxed Bash commands failing to start on Linux when the working directory is write-denied and contains a read-denied directory</li>
-<li>Fixed artifact database write results telling Claude that every viewer sees a write to a viewer&#x27;s private `data/users/` subtree, and added a &quot;view&quot; level to `as_level`</li>
-<li>Fixed the Claude apps gateway answering `431 Request Header Fields Too Large` to every request from a sign-in whose identity provider lists many groups; it now accepts request headers up to 256 KiB</li>
-<li>Improved the usage-limit wait: the limit&#x27;s state and the countdown with the usage-credits option now show as one block under the prompt, and limit messages no longer repeat the countdown</li>
-<li>Improved the &quot;No such tool available&quot; error for Claude in Chrome tools called without their prefix: it now names the tool to call</li>
-<li>Improved Monitor event rows to show what each event printed instead of repeating the description, and stopped repeating an unchanged &quot;Waiting for N … to finish&quot; line after every event</li>
-<li>Improved Workflow tool sandbox hardening for errors thrown by async script hooks</li>
-<li>Improved startup time and memory use by building only the parts of the settings schema that your settings files actually use</li>
-<li>Improved `/claude-api`: `hillclimb` no longer spends rounds on prompt rewordings too small for the eval to measure, and an extra page you ask for beside `report.html` is built as one local file that loads nothing from the network</li>
-<li>Improved lists such as `/tasks`, `/copy` and `/hooks`: the details after each name now line up in one column when they fit, and otherwise sit at the right edge</li>
-<li>Improved `claude plugin marketplace add` to say when it replaces a marketplace already added under the same name from a different source, and how to undo it</li>
-<li>Improved the startup refusal when managed settings require a sign-in (`forceLoginMethod` or `forceLoginOrgUUID`) and an API key, token or `apiKeyHelper` is configured: it now names the credential in use, where it is set, and how to remove it</li>
-<li>Improved auto-memory loading: invisible characters and tags that imitate Claude Code&#x27;s own markup are neutralized in `MEMORY.md` and recalled memory notes before they reach Claude</li>
-<li>Improved `claude remote-control`: in a folder you haven&#x27;t trusted yet, it now asks for workspace trust on the terminal instead of exiting</li>
-<li>Improved artifact pages: Claude writes its design plan into the page instead of the reply, and uses the name you already gave something as the page title</li>
-<li>Improved the Artifact tool so that when Claude is given a claude.ai chat or project link, an artifact from a chat, or an artifact id on its own, it asks for the right link or the content instead of stopping</li>
-<li>Changed interactive terminal and VS Code sessions to start in auto mode when no permission mode is configured, on every plan and provider; `permissions.defaultMode` still overrides it</li>
-<li>Changed Ultracode into its own toggle in `/effort` (Tab, or `/effort ultracode [on|off]`): it no longer forces xhigh effort and stays on at any effort level</li>
-<li>Changed retries after a dropped connection mid-response to share one budget with the rest of the request&#x27;s retries, so a failing request gives up sooner</li>
-<li>Changed the notice shown when a Sonnet model&#x27;s safeguards flag a message to explain why it happened and to offer editing and retrying</li>
-<li>Changed safety-related model switches in sessions that pin an Opus model with `ANTHROPIC_DEFAULT_OPUS_MODEL` or `modelOverrides`: on the Anthropic API, the API now picks the model to switch to for each kind of flag, not the pinned model</li>
-<li>Changed the non-interactive first turn to still wait up to 2s for connecting MCP servers named by `--allowedTools` or an `mcp_tool` hook, even when `CLAUDE_CODE_MCP_STARTUP_WAIT_MS` is `0`</li>
-<li>Changed `/recap` to decline with a short notice when it arrives relayed from a chat thread (your own included) or from a routine or webhook; typed in the terminal, the Claude apps, Remote Control, `-p` or an SDK host, it runs as before</li>
-<li>Changed `/artifacts` to show its filter tabs beside the title with one-word labels (All, Mine, Shared), using the same tab bar as `/config` and `/plugin`</li>
-<li>Changed artifact publishing to refuse a file on a network share (a `\\host\share` path or a `/net` automount) unless it is on a mapped network drive added with `--add-dir`</li>
-<li>[VSCode] Added an optional time above each prompt and response, with a date line where the day changes (Claude Code: Show Message Timestamps setting, off by default)</li>
-<li>[VSCode] Added plugin load errors and notes to the Manage plugins rows, with a popup to disable, uninstall or copy the error</li>
-<li>[VSCode] Added an Ultracode on/off switch under the Effort slider, replacing the slider&#x27;s Ultracode stop; the model pill shows &quot;· Ultracode&quot; at any effort level</li>
-<li>[VSCode] Fixed Reload Claude from the Memory dialog restarting before an edited file was saved</li>
-<li>[VSCode] Fixed a restored tab opening a conversation another Claude process still has open; it now asks first</li>
-<li>[VSCode] Fixed Focus view sections you expanded closing on their own while a sub-agent is working or when the section&#x27;s first step is trimmed from view</li>
-<li>[VSCode] Fixed typing `/model` and Enter printing usage text into the chat instead of opening the model selector</li>
-<li>[VSCode] Fixed `/feedback` on Vertex, Bedrock and Foundry being refused after you pressed Send; the report is now saved on this computer, as the terminal does</li>
-<li>[VSCode] Fixed sign-in waiting up to a minute for the Python extension after a window reload</li>
-<li>[VSCode] Fixed Claude Code tabs that stopped responding after Restart Extensions: they now reopen on their conversation</li>
-<li>[VSCode] Fixed a message from another agent with no recorded sender showing as raw XML in the chat</li>
-<li>[VSCode] Fixed messages from other agents, sessions or channels disappearing after a reload</li>
-<li>[VSCode] Fixed a user&#x27;s own `/mcp`, `/config` or `/settings` command being shadowed by the extension&#x27;s dialog</li>
-<li>[VSCode] Fixed Escape stopping every background agent when no turn was running</li>
-<li>[VSCode] Fixed plugin install links replacing a marketplace you already have that uses the same name</li>
-<li>[VSCode] Fixed &quot;Prompt is too long&quot; errors after compaction when a large text file is attached to a message</li>
-<li>[VSCode] Fixed chat links to files with non-ASCII characters, spaces or brackets in their path not opening</li>
-<li>[VSCode] Changed `CLAUDE_CONFIG_DIR` in the `claudeCode.environmentVariables` setting to apply only when it is an absolute path, and passed it to terminals that continue the chat</li>
-<li>[Cloud sessions] Fixed a routine&#x27;s Edit and Duplicate controls saying the routine was still loading while you were offline; they now tell you you&#x27;re offline</li>
-<li>[Claude Tag] Added model family choices such as &quot;Opus (latest)&quot; for a thread, a channel default or your DM, so the choice follows the newest model in that family</li>
-<li>[Claude Tag] Added the spend that counts toward your organization-wide limit to the analytics spend projection chart, with how much of the limit is used</li>
-<li>[Claude Tag] Fixed the earlier Claude in Slack app&#x27;s progress card and link previews omitting the repository and Create PR button when a GitHub Enterprise host name contains an underscore</li>
-<li>[Claude Tag] Fixed Claude staying silent in a channel whose environment declines to start it; it now posts one notice asking you to contact an admin, and retries when @-mentioned</li>
-<li>[Claude Tag] Changed Claude to post its private sign-in notice at every @mention from someone who hasn&#x27;t connected their Claude account, instead of going quiet after the first</li>
-<li>[Claude Tag] Improved &quot;Notify members now&quot; in admin settings: one press reaches every workspace your organization claimed in an Enterprise Grid, and more members in large workspaces</li>
-<li>[Claude Tag] Improved Claude&#x27;s wait notice on self-hosted environments with on-demand runners: it now says whether a runner is starting, a start will be retried, or no runner will start</li>
-<li>[Claude Tag] Improved the error shown when adding a channel manager fails because the channel&#x27;s Slack workspace can&#x27;t be confirmed as connected to your organization</li>
-<li>[Claude Tag] Improved a channel&#x27;s access lists in admin settings to show the connectors, repositories and plugins an auto-join pattern attaches, and where each comes from</li>
-<li>[Claude Tag] Improved adding repositories as a channel manager: when your GitHub sign-in can&#x27;t confirm you&#x27;re a repository admin, the page asks you to sign in with GitHub</li>
-<li>[Code Review] Fixed Code Review giving up without posting a finished review when an unsubmitted review under its GitHub App was open on the pull request; it now retries the post first</li></ul></details>
 </article>
 </main>
 </body>
