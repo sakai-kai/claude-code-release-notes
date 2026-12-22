@@ -1,6 +1,14 @@
 {
-  "last_version": "2.1.354",
+  "last_version": "2.1.355",
   "releases": [
+    {
+      "version": "2.1.355",
+      "notes": [
+        "Bug fixes and reliability improvements"
+      ],
+      "summary_ja": "【概要】\nバグ修正と動作の安定性を高める改善が行われたバージョンです。\n\n【重要】\n- 特になし\n\n【詳細】\n■ 修正\n- その他、バグ修正と安定性の向上など細かい不具合を修正",
+      "detected_at": "2026-12-22T09:35:57+00:00"
+    },
     {
       "version": "2.1.354",
       "notes": [
