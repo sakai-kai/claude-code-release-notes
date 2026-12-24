@@ -1,6 +1,14 @@
 {
-  "last_version": "2.1.357",
+  "last_version": "2.1.358",
   "releases": [
+    {
+      "version": "2.1.358",
+      "notes": [
+        "Windows: Improved auto mode to check an `rm` in Git Bash whose target isn't written out, such as `cd out && rm -rf *`, instead of asking or refusing"
+      ],
+      "summary_ja": "【概要】\nWindowsで、削除先が明示されない`rm`コマンドも自動モードで確認されるようになった。\n\n【重要】\n- 特になし\n\n【詳細】\n■ 改善\n- Windowsの Git Bash で、`cd out && rm -rf *` のように削除対象がコマンド内に直接書かれていない`rm`コマンドを、自動モードが確認なしで通したり拒否したりせず、内容を確認して判断するよう改善",
+      "detected_at": "2026-12-24T09:28:45+00:00"
+    },
     {
       "version": "2.1.357",
       "notes": [
